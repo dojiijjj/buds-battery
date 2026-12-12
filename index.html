@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131a">
+<title>Buds Battery</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;background:#10131a;color:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:28px 18px 40px;background:radial-gradient(circle at 80% 0%,#26334b 0,transparent 38%),#10131a}
+main{max-width:560px;margin:auto}.top{display:flex;align-items:center;gap:12px;margin:10px 0 28px}.logo{width:44px;height:44px;border-radius:15px;background:#d9f36a;color:#141914;display:grid;place-items:center;font-size:23px;font-weight:900}.eyebrow{font-size:12px;color:#aeb8c8;letter-spacing:1.5px}.title{font-size:26px;font-weight:800;margin:3px 0}
+.panel{background:#1b2230;border:1px solid #303a4c;border-radius:22px;padding:20px;margin:14px 0}.status{display:flex;align-items:center;gap:10px;font-weight:700}.dot{width:9px;height:9px;border-radius:50%;background:#ffbd59}.muted{color:#aeb8c8;font-size:14px;line-height:1.65}.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.level{background:#111722;border-radius:16px;padding:16px 8px;text-align:center}.symbol{font-size:23px}.name{font-size:13px;color:#aeb8c8;margin:8px 0 5px}.value{font-size:19px;font-weight:800}.unavailable{font-size:12px;color:#ffca75}
+button{width:100%;border:0;border-radius:15px;padding:16px;background:#d9f36a;color:#151a12;font-size:16px;font-weight:800;margin-top:16px}
+h2{font-size:17px;margin:0 0 10px}.steps{padding-left:20px;color:#cbd3df;font-size:14px;line-height:1.8}.foot{font-size:12px;color:#8995a7;text-align:center;margin:26px 0}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="logo">B</div><div><div class="eyebrow">GALAXY BUDS2 PRO</div><div class="title">Buds Battery</div></div></header>
+<section class="panel">
+ <div class="status"><span class="dot"></span><span id="status">이 기기에서는 배터리 연결을 지원하지 않아요</span></div>
+ <p class="muted" id="detail">현재 iPad의 Safari는 웹 블루투스 연결 기능을 제공하지 않습니다. 따라서 이어버드와 케이스의 실제 배터리 값을 읽을 수 없습니다.</p>
+ <div class="levels">
+  <div class="level"><div class="symbol">◖</div><div class="name">왼쪽</div><div class="value">--</div><div class="unavailable">확인 불가</div></div>
+  <div class="level"><div class="symbol">◗</div><div class="name">오른쪽</div><div class="value">--</div><div class="unavailable">확인 불가</div></div>
+  <div class="level"><div class="symbol">▱</div><div class="name">케이스</div><div class="value">--</div><div class="unavailable">확인 불가</div></div>
+ </div>
+ <button id="check">기기 지원 여부 다시 확인</button>
+</section>
+<section class="panel"><h2>왜 배터리가 표시되지 않나요?</h2>
+<p class="muted">갤럭시 버즈2 프로는 왼쪽·오른쪽·케이스 배터리 정보를 일반 웹 배터리 서비스만으로 읽을 수 없고, 삼성 전용 블루투스 통신 방식이 필요합니다. GitHub Pages는 웹페이지를 올려주는 역할만 하므로 iPad의 블루투스 제한을 바꾸지는 못합니다.</p></section>
+<section class="panel"><h2>현재 가능한 방법</h2>
+<ol class="steps"><li>갤럭시 스마트폰의 Galaxy Wearable 앱에서 배터리를 확인합니다.</li><li>iPad만으로 직접 읽으려면 iPadOS가 지원하는 연결 방식과 버즈 전용 통신을 모두 해결해야 합니다.</li><li>이 페이지는 실제 배터리 값을 받지 못하는 상태에서 임의의 숫자를 표시하지 않습니다.</li></ol></section>
+<div class="foot">개인용 Buds Battery · 실제 배터리 값만 표시하도록 설계</div>
+</main>
+<script>
+const status=document.getElementById('status'),detail=document.getElementById('detail'),button=document.getElementById('check');
+function check(){const supported=!!(navigator.bluetooth&&navigator.bluetooth.requestDevice);if(supported){status.textContent='웹 블루투스 API는 지원됩니다';detail.textContent='다만 버즈2 프로 전용 배터리 프로토콜은 별도 구현과 검증이 필요합니다. 아직 실제 배터리 값은 읽지 않습니다.';}else{status.textContent='이 기기에서는 배터리 연결을 지원하지 않아요';detail.textContent='현재 브라우저에서 Web Bluetooth를 사용할 수 없습니다. iPad Safari에서는 버즈 배터리를 직접 읽을 수 없습니다.';}}
+button.addEventListener('click',check);check();
+</script></body></html>
