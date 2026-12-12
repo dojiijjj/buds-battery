@@ -1,0 +1,1 @@
+Android companion app source is committed. GitHub Actions builds the debug APK from this project.
