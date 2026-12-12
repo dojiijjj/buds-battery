@@ -91,6 +91,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = "${item.name} 연결됨. 배터리 데이터 수신 대기 중" }
                 val input = s.inputStream
                 val output = s.outputStream
+                var managerSent = false
                 val parser = SppParser { msgId, payload, request, raw ->
                     if (msgId == 97 && payload.size >= 8) {
                         left = payload[2].toInt() and 255
@@ -100,6 +101,9 @@ class MainActivity : Activity() {
                     }
                     if (request) {
                         try { output.write(SppParser.response(raw)); output.flush() } catch (_: Exception) {}
+                    }
+                    if (!managerSent) {
+                        try { output.write(SppParser.request(136, byteArrayOf(1, 1, 34))); output.flush(); managerSent = true } catch (_: Exception) {}
                     }
                 }
                 val buffer = ByteArray(1024)
@@ -200,6 +204,24 @@ private class SppParser(val onMessage: (Int, ByteArray, Boolean, ByteArray) -> U
         }
     }
     companion object {
+        fun request(id: Int, payload: ByteArray): ByteArray {
+            val size = payload.size + 3
+            val out = ByteArray(1 + 2 + size + 1)
+            out[0] = 0xFD.toByte()
+            out[1] = (size and 255).toByte()
+            out[2] = ((size shr 8) and 255).toByte()
+            out[3] = id.toByte()
+            payload.copyInto(out, 4)
+            var crc = 0
+            for (b in out.sliceArray(3 until 4 + payload.size)) {
+                crc = crc xor ((b.toInt() and 255) shl 8)
+                repeat(8) { crc = if ((crc and 0x8000) != 0) ((crc shl 1) xor 0x1021) and 0xFFFF else (crc shl 1) and 0xFFFF }
+            }
+            out[4 + payload.size] = (crc and 255).toByte()
+            out[5 + payload.size] = ((crc shr 8) and 255).toByte()
+            out[out.lastIndex] = 0xDD.toByte()
+            return out
+        }
         fun response(raw: ByteArray): ByteArray {
             val out = raw.copyOf()
             val header = (out[1].toInt() and 255) or ((out[2].toInt() and 255) shl 8)
