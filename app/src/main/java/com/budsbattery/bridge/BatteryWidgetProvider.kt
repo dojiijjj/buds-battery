@@ -12,9 +12,8 @@ class BatteryWidgetProvider : AppWidgetProvider() {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.battery_widget)
             views.setTextViewText(R.id.left_value, prefs.getString("left", "--") ?: "--")
-            views.setTextViewText(R.id.right_value, prefs.getString("right", "--") ?: "--")
             views.setTextViewText(R.id.case_value, prefs.getString("case", "--") ?: "--")
-            views.setTextViewText(R.id.widget_status, prefs.getString("status", "에어팟 신호 대기 중") ?: "에어팟 신호 대기 중")
+            views.setTextViewText(R.id.widget_status, prefs.getString("status", "AirPods 신호 대기 중") ?: "AirPods 신호 대기 중")
             manager.updateAppWidget(id, views)
         }
     }
