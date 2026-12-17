@@ -23,15 +23,24 @@ class MainActivity : Activity() {
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            val record = result.scanRecord ?: return
-            var apple = false
-            for (i in 0 until record.manufacturerSpecificData.size()) {
-                if (record.manufacturerSpecificData.keyAt(i) == 0x004C) apple = true
-            }
-            if (apple) {
-                prefs.edit().putString("status", "Apple 신호 감지 · 배터리 해석 준비 중").apply()
+            val payload = result.scanRecord?.getManufacturerSpecificData(0x004C) ?: return
+            val battery = AirPodsBatteryDecoder.decode(payload)
+            if (battery != null) {
+                val leftText = battery.left?.let { "$it%" } ?: "--"
+                val rightText = battery.right?.let { "$it%" } ?: "--"
+                val caseText = battery.case?.let { "$it%" } ?: "--"
+                val state = buildString {
+                    append("AirPods Pro 3 연결 신호 확인")
+                    if (battery.chargingLeft || battery.chargingRight || battery.chargingCase) append(" · 충전 중")
+                }
+                prefs.edit()
+                    .putString("left", leftText)
+                    .putString("right", rightText)
+                    .putString("case", caseText)
+                    .putString("status", state)
+                    .apply()
                 runOnUiThread {
-                    status.text = "Apple 블루투스 신호 감지됨\n기기: ${result.device.name ?: "이름 미공개"}\n신호 세기: ${result.rssi} dBm\n\n현재 단계: 배터리 패킷 분석"
+                    status.text = "AirPods Pro 3 배터리 수신 완료\n왼쪽: $leftText\n오른쪽: $rightText\n케이스: $caseText\n\n신호 세기: ${result.rssi} dBm"
                     BatteryWidgetProvider.refresh(this@MainActivity)
                 }
             }
@@ -62,14 +71,14 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 24)
         })
         status = TextView(this).apply {
-            text = "에어팟의 블루투스 신호를 기다리고 있어요.\n에어팟 케이스 뚜껑을 열어주세요."
+            text = "에어팟의 블루투스 신호를 기다리고 있어요.\n케이스 뚜껑을 열거나 이어버드를 꺼내주세요."
             textSize = 15f
             setTextColor(0xFFE8E8E8.toInt())
             setPadding(0, 0, 0, 24)
         }
         root.addView(status)
         root.addView(Button(this).apply {
-            text = "AirPods 신호 검색 시작"
+            text = "AirPods 배터리 검색 시작"
             setOnClickListener { requestAndScan() }
         })
         root.addView(Button(this).apply {
@@ -114,7 +123,7 @@ class MainActivity : Activity() {
             }
             activeScanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
             scanning = true
-            status.text = "검색 중… AirPods 케이스 뚜껑을 열어주세요."
+            status.text = "검색 중… AirPods 케이스를 열거나 이어버드를 꺼내주세요."
         } catch (e: Exception) {
             status.text = "검색 시작 오류: ${e.message}"
         }
