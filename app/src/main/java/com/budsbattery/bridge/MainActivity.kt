@@ -19,36 +19,46 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private var scanning = false
     private var scanner: BluetoothLeScanner? = null
+    private var resultCount = 0
+    private var appleCount = 0
     private val prefs by lazy { getSharedPreferences("airpods_battery", Context.MODE_PRIVATE) }
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            val payload = result.scanRecord?.getManufacturerSpecificData(0x004C) ?: return
-            val battery = AirPodsBatteryDecoder.decode(payload)
-            if (battery != null) {
-                val leftText = battery.left?.let { "$it%" } ?: "--"
-                val rightText = battery.right?.let { "$it%" } ?: "--"
-                val caseText = battery.case?.let { "$it%" } ?: "--"
-                val state = buildString {
-                    append("AirPods Pro 3 연결 신호 확인")
-                    if (battery.chargingLeft || battery.chargingRight || battery.chargingCase) append(" · 충전 중")
-                }
-                prefs.edit()
-                    .putString("left", leftText)
-                    .putString("right", rightText)
-                    .putString("case", caseText)
-                    .putString("status", state)
-                    .apply()
+            resultCount++
+            val record = result.scanRecord
+            val applePayload = record?.getManufacturerSpecificData(0x004C)
+            if (applePayload != null) {
+                appleCount++
+                val raw = applePayload.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                val battery = AirPodsBatteryDecoder.decode(applePayload)
                 runOnUiThread {
-                    status.text = "AirPods Pro 3 배터리 수신 완료\n왼쪽: $leftText\n오른쪽: $rightText\n케이스: $caseText\n\n신호 세기: ${result.rssi} dBm"
-                    BatteryWidgetProvider.refresh(this@MainActivity)
+                    status.text = "BLE 신호 수신 중\n주변 신호: $resultCount개 · Apple 신호: $appleCount개\nApple 데이터: $raw\n신호 세기: ${result.rssi} dBm"
+                }
+                if (battery != null) {
+                    val leftText = battery.left?.let { "$it%" } ?: "--"
+                    val caseText = battery.case?.let { "$it%" } ?: "--"
+                    val state = if (battery.chargingLeft || battery.chargingCase) "배터리 수신 · 충전 중" else "배터리 수신 완료"
+                    prefs.edit()
+                        .putString("left", leftText)
+                        .putString("case", caseText)
+                        .putString("status", state)
+                        .apply()
+                    runOnUiThread {
+                        status.text = "AirPods Pro 3 배터리 데이터 확인!\n왼쪽 유닛: $leftText\n케이스: $caseText\n주변 신호: $resultCount개"
+                        BatteryWidgetProvider.refresh(this@MainActivity)
+                    }
+                }
+            } else if (resultCount % 10 == 0) {
+                runOnUiThread {
+                    status.text = "BLE 검색 중…\n주변 신호: $resultCount개\nApple 기기 신호: 아직 없음\nAirPods 케이스를 열고 휴대폰 가까이에 두세요."
                 }
             }
         }
 
         override fun onScanFailed(errorCode: Int) {
             scanning = false
-            runOnUiThread { status.text = "블루투스 스캔 실패: $errorCode" }
+            runOnUiThread { status.text = "블루투스 검색 실패: 오류 코드 $errorCode" }
         }
     }
 
@@ -65,20 +75,20 @@ class MainActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "AirPods Pro 3 · 배터리 위젯"
+            text = "AirPods Pro 3 · 왼쪽 유닛 + 케이스"
             textSize = 14f
             setTextColor(0xFF28D17C.toInt())
             setPadding(0, 8, 0, 24)
         })
         status = TextView(this).apply {
-            text = "에어팟의 블루투스 신호를 기다리고 있어요.\n케이스 뚜껑을 열거나 이어버드를 꺼내주세요."
+            text = "검색을 누르면 주변 BLE 신호를 확인합니다.\n이 앱은 일반 블루투스 페어링이 아니라 배터리 광고 신호를 수신합니다."
             textSize = 15f
             setTextColor(0xFFE8E8E8.toInt())
             setPadding(0, 0, 0, 24)
         }
         root.addView(status)
         root.addView(Button(this).apply {
-            text = "AirPods 배터리 검색 시작"
+            text = "AirPods 신호 검색 시작"
             setOnClickListener { requestAndScan() }
         })
         root.addView(Button(this).apply {
@@ -95,16 +105,16 @@ class MainActivity : Activity() {
 
     private fun requestAndScan() {
         val needed = if (Build.VERSION.SDK_INT >= 31) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_FINE_LOCATION)
         } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val missing = needed.distinct().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 12) else startScan()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 12 && grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startScan()
-        else status.text = "주변 기기 권한이 필요합니다."
+        else status.text = "주변 기기와 위치 권한을 모두 허용해야 BLE 검색이 가능합니다."
     }
 
     @Suppress("MissingPermission")
@@ -116,6 +126,8 @@ class MainActivity : Activity() {
             return
         }
         try {
+            resultCount = 0
+            appleCount = 0
             scanner = adapter.bluetoothLeScanner
             val activeScanner = scanner ?: run {
                 status.text = "BLE 스캐너를 사용할 수 없습니다."
@@ -123,7 +135,9 @@ class MainActivity : Activity() {
             }
             activeScanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
             scanning = true
-            status.text = "검색 중… AirPods 케이스를 열거나 이어버드를 꺼내주세요."
+            status.text = "주변 BLE 검색 시작… AirPods 케이스를 열고 휴대폰 가까이에 두세요."
+        } catch (e: SecurityException) {
+            status.text = "권한 오류: ${e.message}"
         } catch (e: Exception) {
             status.text = "검색 시작 오류: ${e.message}"
         }
