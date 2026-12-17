@@ -33,7 +33,7 @@ class MainActivity : Activity() {
                 val raw = applePayload.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
                 val battery = AirPodsBatteryDecoder.decode(applePayload)
                 runOnUiThread {
-                    status.text = "BLE 신호 수신 중\n주변 신호: $resultCount개 · Apple 신호: $appleCount개\nApple 데이터: $raw\n신호 세기: ${result.rssi} dBm"
+                    status.text = "BLE 신호 수신 중\n주변 신호: ${resultCount}개 · Apple 신호: ${appleCount}개\nApple 데이터: $raw\n신호 세기: ${result.rssi} dBm"
                 }
                 if (battery != null) {
                     val leftText = battery.left?.let { "$it%" } ?: "--"
@@ -45,13 +45,13 @@ class MainActivity : Activity() {
                         .putString("status", state)
                         .apply()
                     runOnUiThread {
-                        status.text = "AirPods Pro 3 배터리 데이터 확인!\n왼쪽 유닛: $leftText\n케이스: $caseText\n주변 신호: $resultCount개"
+                        status.text = "AirPods Pro 3 배터리 데이터 확인!\n왼쪽 유닛: $leftText\n케이스: $caseText\n주변 신호: ${resultCount}개"
                         BatteryWidgetProvider.refresh(this@MainActivity)
                     }
                 }
             } else if (resultCount % 10 == 0) {
                 runOnUiThread {
-                    status.text = "BLE 검색 중…\n주변 신호: $resultCount개\nApple 기기 신호: 아직 없음\nAirPods 케이스를 열고 휴대폰 가까이에 두세요."
+                    status.text = "BLE 검색 중…\n주변 신호: ${resultCount}개\nApple 기기 신호: 아직 없음\nAirPods 케이스를 열고 휴대폰 가까이에 두세요."
                 }
             }
         }
