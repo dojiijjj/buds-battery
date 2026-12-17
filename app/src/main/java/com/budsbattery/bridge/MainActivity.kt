@@ -3,6 +3,7 @@ package com.budsbattery.bridge
 import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -13,11 +14,11 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private var scanning = false
+    private var scanner: BluetoothLeScanner? = null
     private val prefs by lazy { getSharedPreferences("airpods_battery", Context.MODE_PRIVATE) }
 
     private val callback = object : ScanCallback() {
@@ -28,9 +29,9 @@ class MainActivity : Activity() {
                 if (record.manufacturerSpecificData.keyAt(i) == 0x004C) apple = true
             }
             if (apple) {
-                prefs.edit().putString("status", "Apple 기기 신호 감지 · 배터리 해석 준비 중").apply()
+                prefs.edit().putString("status", "Apple 신호 감지 · 배터리 해석 준비 중").apply()
                 runOnUiThread {
-                    status.text = "Apple 블루투스 신호 감지됨\n기기: ${result.device.name ?: "이름 미공개"}\n신호 세기: ${result.rssi} dBm\n\n현재 단계: AirPods Pro 3 배터리 패킷 형식 확인"
+                    status.text = "Apple 블루투스 신호 감지됨\n기기: ${result.device.name ?: "이름 미공개"}\n신호 세기: ${result.rssi} dBm\n\n현재 단계: 배터리 패킷 분석"
                     BatteryWidgetProvider.refresh(this@MainActivity)
                 }
             }
@@ -61,7 +62,7 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 24)
         })
         status = TextView(this).apply {
-            text = "에어팟의 블루투스 신호를 기다리고 있어요.\n에어팟을 아이폰 또는 갤럭시에 연결한 상태에서 케이스 뚜껑을 열어주세요."
+            text = "에어팟의 블루투스 신호를 기다리고 있어요.\n에어팟 케이스 뚜껑을 열어주세요."
             textSize = 15f
             setTextColor(0xFFE8E8E8.toInt())
             setPadding(0, 0, 0, 24)
@@ -88,9 +89,7 @@ class MainActivity : Activity() {
             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) {
-            requestPermissions(missing.toTypedArray(), 12)
-        } else startScan()
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 12) else startScan()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -108,9 +107,14 @@ class MainActivity : Activity() {
             return
         }
         try {
-            adapter.bluetoothLeScanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+            scanner = adapter.bluetoothLeScanner
+            val activeScanner = scanner ?: run {
+                status.text = "BLE 스캐너를 사용할 수 없습니다."
+                return
+            }
+            activeScanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
             scanning = true
-            status.text = "검색 중… AirPods Pro 3 케이스 뚜껑을 열어주세요."
+            status.text = "검색 중… AirPods 케이스 뚜껑을 열어주세요."
         } catch (e: Exception) {
             status.text = "검색 시작 오류: ${e.message}"
         }
@@ -118,12 +122,10 @@ class MainActivity : Activity() {
 
     @Suppress("MissingPermission")
     private fun stopScan() {
-        try {
-            val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-            adapter?.bluetoothLeScanner?.stopScan(callback)
-        } catch (_: Exception) {}
+        try { scanner?.stopScan(callback) } catch (_: Exception) {}
+        scanner = null
         scanning = false
-        status.text = "검색을 중지했어요."
+        if (::status.isInitialized) status.text = "검색을 중지했어요."
     }
 
     override fun onDestroy() {
